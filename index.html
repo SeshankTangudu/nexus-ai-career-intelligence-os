@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus AI | Career Intelligence OS</title>
+    <meta name="description" content="Nexus AI — Your personal Career Intelligence OS to track skills, projects, programs, and career readiness.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet" />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+        /* ── Design Tokens ── */
+        :root {
+            --bg: #020617;
+            --accent: #38bdf8;
+            --ring-circumference: 471; /* 2 * π * 75 */
+            --score-weight-skills: 0.4;
+            --score-weight-projects: 0.3;
+            --score-weight-programs: 0.3;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg);
+            /* FIX: Subtle radial gradient on base background */
+            background-image: radial-gradient(ellipse at 20% 10%, rgba(56,189,248,0.06) 0%, transparent 50%),
+                              radial-gradient(ellipse at 80% 80%, rgba(99,102,241,0.06) 0%, transparent 50%);
+            color: #f1f5f9;
+            margin: 0;
+        }
+
+        .glass {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-active {
+            background: rgba(56, 189, 248, 0.1) !important;
+            color: #38bdf8 !important;
+            border-right: 3px solid #38bdf8;
+        }
+
+        .badge-locked { opacity: 0.2; filter: grayscale(1); }
+
+        .career-ring { transition: stroke-dashoffset 0.8s ease; }
+
+        input, select, textarea {
+            background: #0f172a !important;
+            border: 1px solid #1e293b !important;
+            color: white !important;
+            outline: none;
+            width: 100%;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+
+        /* FIX: Desktop has no fixed header so no scroll margin needed there */
+        section { padding-bottom: 2rem; }
+        @media (max-width: 1023px) { section { scroll-margin-top: 80px; } }
+
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-4px); border-color: rgba(56, 189, 248, 0.3); }
+
+        /* Skill bar fill animation */
+        .skill-bar-fill { transition: width 0.5s ease; }
+
+        /* Modal backdrop click area */
+        .modal-backdrop { cursor: pointer; }
+        .modal-content { cursor: default; }
+    </style>
+</head>
+<body class="min-h-screen lg:flex">
+
+    <!-- Mobile Header -->
+    <div class="lg:hidden w-full p-4 glass fixed top-0 z-[60] flex justify-between items-center">
+        <div class="flex items-center gap-2">
+            <div class="w-8 h-8 bg-gradient-to-br from-sky-400 to-indigo-600 rounded-lg flex items-center justify-center">
+                <i data-lucide="brain-circuit" class="text-white w-5 h-5"></i>
+            </div>
+            <span class="font-bold text-lg">Nexus <span class="text-sky-400">AI</span></span>
+        </div>
+        <button onclick="toggleSidebar()" id="hamburger-btn" class="p-2 text-slate-400" aria-label="Open menu">
+            <i data-lucide="menu"></i>
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 transition-transform duration-300 w-72 h-screen bg-slate-950/80 border-r border-slate-800 z-[70] flex flex-col">
+        <div class="p-8">
+            <div class="hidden lg:flex items-center gap-3 mb-10">
+                <div class="w-10 h-10 bg-gradient-to-br from-sky-400 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <i data-lucide="brain-circuit" class="text-white"></i>
+                </div>
+                <span class="text-xl font-bold tracking-tight">Nexus <span class="text-sky-400">AI</span></span>
+            </div>
+            <nav id="sidebar-nav" class="space-y-1">
+                <a href="#dashboard" class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="layout-dashboard" class="w-5 h-5"></i> Dashboard</a>
+                <a href="#skills"    class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="zap" class="w-5 h-5"></i> Tech Skills</a>
+                <a href="#programs"  class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="graduation-cap" class="w-5 h-5"></i> Learning Hub</a>
+                <a href="#projects"  class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="folder-kanban" class="w-5 h-5"></i> Projects</a>
+                <a href="#journal"   class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="book" class="w-5 h-5"></i> Learning Journal</a>
+                <a href="#career"    class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="briefcase" class="w-5 h-5"></i> Career Prep</a>
+                <a href="#achievements" class="nav-item flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:text-white transition-all"><i data-lucide="award" class="w-5 h-5"></i> Achievements</a>
+            </nav>
+        </div>
+        <div class="mt-auto p-8 border-t border-slate-800">
+            <button onclick="exportReport()" class="w-full py-3 bg-slate-800 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-700 transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Export Report
+            </button>
+        </div>
+    </aside>
+
+    <!-- Sidebar overlay (mobile) -->
+    <div id="sidebar-overlay" class="hidden fixed inset-0 bg-black/50 z-[65] lg:hidden" onclick="toggleSidebar()"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full pt-20 lg:pt-0">
+        <div class="max-w-7xl mx-auto p-4 md:p-8 lg:p-10 space-y-12">
+
+            <!-- ── Dashboard ── -->
+            <section id="dashboard" class="space-y-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Score Ring -->
+                    <div class="lg:col-span-4 glass p-8 rounded-[2rem] flex flex-col items-center justify-center text-center shadow-2xl">
+                        <h3 class="text-slate-500 text-[10px] font-black uppercase tracking-[0.2em] mb-6">Career Readiness Score</h3>
+                        <div class="relative flex items-center justify-center mb-6">
+                            <svg class="w-44 h-44 transform -rotate-90" aria-label="Career readiness score ring">
+                                <circle cx="88" cy="88" r="75" stroke="currentColor" stroke-width="10" fill="transparent" class="text-slate-800" />
+                                <circle id="score-ring" cx="88" cy="88" r="75" stroke="currentColor" stroke-width="10" fill="transparent"
+                                    stroke-dasharray="471" stroke-dashoffset="471" class="text-sky-500 career-ring" />
+                            </svg>
+                            <div class="absolute text-5xl font-black" id="score-text">0</div>
+                        </div>
+                        <div id="career-status" class="px-4 py-1.5 rounded-full bg-sky-500/10 text-sky-400 text-[10px] font-black uppercase tracking-widest">
+                            Optimizing Profile...
+                        </div>
+                    </div>
+
+                    <!-- Stats + Insights -->
+                    <div class="lg:col-span-8 flex flex-col gap-6">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                            <div class="glass p-4 rounded-2xl text-center">
+                                <p class="text-[10px] font-bold text-slate-500 uppercase">Total Skills</p>
+                                <p class="text-2xl font-black" id="dash-skills">0</p>
+                            </div>
+                            <div class="glass p-4 rounded-2xl text-center">
+                                <p class="text-[10px] font-bold text-slate-500 uppercase">Projects</p>
+                                <p class="text-2xl font-black" id="dash-projects">0</p>
+                            </div>
+                            <div class="glass p-4 rounded-2xl text-center">
+                                <p class="text-[10px] font-bold text-slate-500 uppercase">Completed</p>
+                                <p class="text-2xl font-black text-emerald-400" id="dash-completed">0</p>
+                            </div>
+                            <div class="glass p-4 rounded-2xl text-center">
+                                <p class="text-[10px] font-bold text-slate-500 uppercase">Programs</p>
+                                <p class="text-2xl font-black text-sky-400" id="dash-programs">0</p>
+                            </div>
+                        </div>
+                        <div class="glass p-6 rounded-[2rem] flex-1 flex flex-col">
+                            <div class="flex items-center gap-3 mb-6">
+                                <i data-lucide="sparkles" class="text-purple-400 w-5 h-5"></i>
+                                <h3 class="font-bold text-lg">AI Strategic Insights</h3>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1" id="ai-insights-panel"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── Tech Skills ── -->
+            <section id="skills" class="space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between gap-4 items-start sm:items-center">
+                    <h2 class="text-2xl font-bold flex items-center gap-3"><i data-lucide="zap" class="text-sky-400"></i> Technology Stack</h2>
+                    <!-- FIX: Added "Add Skill" button -->
+                    <button onclick="openAddSkillModal()" id="add-skill-btn" class="bg-sky-500 px-5 py-2 rounded-xl font-bold text-sm hover:bg-sky-400 transition flex items-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Skill
+                    </button>
+                </div>
+                <div id="skills-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <!-- ── Learning Programs ── -->
+            <section id="programs" class="space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between gap-4">
+                    <h2 class="text-2xl font-bold flex items-center gap-3"><i data-lucide="graduation-cap" class="text-emerald-400"></i> Learning Hub</h2>
+                    <button onclick="openProgramModal()" class="bg-emerald-500 px-6 py-2 rounded-xl font-bold text-sm hover:bg-emerald-400 transition">Add New Program</button>
+                </div>
+                <div id="programs-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <!-- ── Projects ── -->
+            <section id="projects" class="space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between gap-4">
+                    <h2 class="text-2xl font-bold flex items-center gap-3"><i data-lucide="folder-kanban" class="text-indigo-400"></i> Portfolio Projects</h2>
+                    <button onclick="openProjectModal()" class="bg-indigo-500 px-6 py-2 rounded-xl font-bold text-sm hover:bg-indigo-400 transition">Create Project</button>
+                </div>
+                <div id="projects-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <!-- ── Learning Journal ── -->
+            <section id="journal" class="space-y-6">
+                <h2 class="text-2xl font-bold flex items-center gap-3"><i data-lucide="book" class="text-amber-400"></i> Learning Journal</h2>
+                <div class="glass p-6 rounded-[2rem] space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="journal-input" placeholder="What did you learn today?" class="flex-1 p-3 rounded-xl" maxlength="300">
+                        <button onclick="addJournalEntry()" class="bg-amber-500 px-6 py-3 rounded-xl font-bold hover:bg-amber-400 transition">Log Entry</button>
+                    </div>
+                    <div id="journal-feed" class="space-y-3 max-h-[400px] overflow-y-auto custom-scrollbar pr-2"></div>
+                </div>
+            </section>
+
+            <!-- ── Career Prep ── -->
+            <section id="career" class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="glass p-8 rounded-[2rem] space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold flex items-center gap-3"><i data-lucide="file-text" class="text-sky-400"></i> Resume Engine</h2>
+                        <span id="resume-score" class="font-black text-sky-400 text-2xl">0%</span>
+                    </div>
+                    <div id="resume-suggestions" class="space-y-3"></div>
+                </div>
+                <div class="glass p-8 rounded-[2rem] space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold flex items-center gap-3"><i data-lucide="mic" class="text-orange-400"></i> Interview Simulator</h2>
+                        <!-- FIX: Refresh button to get new random questions -->
+                        <button onclick="refreshInterviewQuestions()" class="text-orange-400 hover:text-orange-300 transition" title="Get new questions" aria-label="Refresh interview questions">
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <div id="interview-questions" class="space-y-4"></div>
+                </div>
+            </section>
+
+            <!-- ── Achievements ── -->
+            <section id="achievements" class="glass p-8 rounded-[2rem]">
+                <h2 class="text-xl font-bold mb-8">Achievement Hall</h2>
+                <div id="achievement-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-6"></div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ════════════════════════════════════
+         MODALS
+    ════════════════════════════════════ -->
+
+    <!-- Project Modal -->
+    <div id="p-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4 modal-backdrop" onclick="handleBackdropClick(event,'p-modal')">
+        <div class="glass w-full max-w-xl p-6 sm:p-8 rounded-[2rem] max-h-[90vh] overflow-y-auto custom-scrollbar modal-content" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold mb-6">Project Details</h3>
+            <div class="space-y-4">
+                <input type="text" id="p-name" placeholder="Project Name" class="p-4 rounded-xl" maxlength="100">
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- FIX: Added "Other" + custom category support -->
+                    <select id="p-cat" class="p-4 rounded-xl">
+                        <option>AI/ML</option>
+                        <option>Web Dev</option>
+                        <option>Cloud</option>
+                        <option>Mobile</option>
+                        <option>DevOps</option>
+                        <option>Data Science</option>
+                        <option>Cybersecurity</option>
+                        <option>Other</option>
+                    </select>
+                    <select id="p-status" class="p-4 rounded-xl">
+                        <option>Planned</option>
+                        <option>In Progress</option>
+                        <option>Completed</option>
+                    </select>
+                </div>
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Progress: <span id="p-pct-val">0</span>%</span>
+                    <input type="range" id="p-pct" class="accent-sky-500 h-2 bg-slate-800 rounded-lg appearance-none w-full" min="0" max="100"
+                        oninput="document.getElementById('p-pct-val').innerText=this.value">
+                </div>
+                <textarea id="p-notes" placeholder="Detailed notes..." class="p-4 rounded-xl h-32"></textarea>
+                <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                    <button id="p-delete" class="hidden px-6 py-3 text-rose-500 border border-rose-500/20 rounded-xl hover:bg-rose-500/10">Delete</button>
+                    <div class="flex-1 flex gap-3">
+                        <button onclick="closeModal('p-modal')" class="flex-1 py-3 text-slate-400 hover:text-white transition">Cancel</button>
+                        <button onclick="saveProject()" class="flex-1 bg-indigo-600 py-3 rounded-xl font-bold hover:bg-indigo-500 transition">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Program Modal -->
+    <div id="prog-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4 modal-backdrop" onclick="handleBackdropClick(event,'prog-modal')">
+        <div class="glass w-full max-w-2xl p-6 sm:p-8 rounded-[2rem] max-h-[90vh] overflow-y-auto custom-scrollbar modal-content" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold mb-6">Program Settings</h3>
+            <div class="space-y-4">
+                <input type="text" id="prog-name" placeholder="Program Name (e.g. AWS Certification)" class="p-4 rounded-xl" maxlength="100">
+                <select id="prog-cat" class="p-4 rounded-xl">
+                    <option>Workshop</option>
+                    <option>Certification</option>
+                    <option>Course</option>
+                    <option>Bootcamp</option>
+                    <option>Self-Study</option>
+                </select>
+                <div class="border-t border-slate-800 pt-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold">Milestones</h4>
+                        <button onclick="addMilestoneRow()" class="text-sky-400 text-sm font-bold hover:text-sky-300 transition">+ Add Task</button>
+                    </div>
+                    <div id="m-container" class="space-y-2"></div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                    <button id="prog-delete" class="hidden px-6 py-3 text-rose-500 border border-rose-500/20 rounded-xl hover:bg-rose-500/10">Delete</button>
+                    <div class="flex-1 flex gap-3">
+                        <button onclick="closeModal('prog-modal')" class="flex-1 py-3 text-slate-400 hover:text-white transition">Cancel</button>
+                        <button onclick="saveProgram()" class="flex-1 bg-emerald-600 py-3 rounded-xl font-bold hover:bg-emerald-500 transition">Save Hub</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Skill Modal -->
+    <div id="skill-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4 modal-backdrop" onclick="handleBackdropClick(event,'skill-modal')">
+        <div class="glass w-full max-w-md p-6 sm:p-8 rounded-[2rem] modal-content" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold mb-6">Add New Skill</h3>
+            <div class="space-y-4">
+                <input type="text" id="sk-name" placeholder="Skill name (e.g. React, Docker)" class="p-4 rounded-xl" maxlength="40">
+                <select id="sk-icon" class="p-4 rounded-xl">
+                    <option value="code">Code</option>
+                    <option value="brain">AI/ML</option>
+                    <option value="bot">Bot/Agent</option>
+                    <option value="cloud">Cloud</option>
+                    <option value="database">Database</option>
+                    <option value="layers">Frameworks</option>
+                    <option value="shield">Security</option>
+                    <option value="smartphone">Mobile</option>
+                    <option value="terminal">Terminal/CLI</option>
+                </select>
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Starting Level: <span id="sk-pct-val">0</span>%</span>
+                    <input type="range" id="sk-pct" class="accent-sky-500 h-2 bg-slate-800 rounded-lg appearance-none w-full" min="0" max="100"
+                        oninput="document.getElementById('sk-pct-val').innerText=this.value" value="0">
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="closeModal('skill-modal')" class="flex-1 py-3 text-slate-400 hover:text-white transition">Cancel</button>
+                    <button onclick="saveNewSkill()" class="flex-1 bg-sky-600 py-3 rounded-xl font-bold hover:bg-sky-500 transition">Add Skill</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ══════════════════════════════════════════
+        // CONSTANTS
+        // ══════════════════════════════════════════
+        const STORAGE_KEY        = 'NEXUS_ULTIMATE_OS';
+        const RING_CIRCUMFERENCE = 471;          // 2 * π * r where r = 75
+        const SCORE_W_SKILLS     = 0.4;
+        const SCORE_W_PROJECTS   = 0.3;
+        const SCORE_W_PROGRAMS   = 0.3;
+        const SCROLL_OFFSET      = 200;
+
+        // FIX: Large bank of randomised interview questions
+        const INTERVIEW_BANK = [
+            "Explain the technical architecture of your strongest project.",
+            "How would you scale an AI agent system for high traffic?",
+            "What is the difference between supervised and unsupervised learning?",
+            "Describe a time you debugged a particularly difficult problem.",
+            "How do you stay current with new AI/ML research and tools?",
+            "Walk me through how you would design a RESTful API from scratch.",
+            "What are the trade-offs between SQL and NoSQL databases?",
+            "How does backpropagation work in a neural network?",
+            "What is your approach to writing clean, maintainable code?",
+            "Describe the CAP theorem and when it matters.",
+            "How would you handle version control in a team of 10 engineers?",
+            "What is Docker and why would you use containerisation?",
+            "Explain the difference between a process and a thread.",
+            "How would you detect and mitigate bias in an ML model?",
+            "What is CI/CD and why is it important in modern development?",
+            "Tell me about a project where you had to learn a new technology fast.",
+            "How do you approach code reviews — as author and as reviewer?",
+            "What is the difference between precision and recall?",
+            "How would you optimise a slow database query?",
+            "Describe your process for breaking down a complex feature into tasks.",
+            "What are embeddings and how are they used in NLP?",
+            "How does gradient descent work, and what are its variants?",
+            "Walk me through how you would deploy a machine learning model to production.",
+            "What security considerations are important when building a web API?",
+            "How would you explain a technical concept to a non-technical stakeholder?"
+        ];
+
+        // ══════════════════════════════════════════
+        // DEFAULT STATE
+        // ══════════════════════════════════════════
+        const DEFAULT_STATE = {
+            skills: [
+                { id: 'sk1', name: 'Python',           progress: 85, icon: 'code'  },
+                { id: 'sk2', name: 'Machine Learning',  progress: 45, icon: 'brain' },
+                { id: 'sk3', name: 'AI Agents',         progress: 20, icon: 'bot'   },
+                { id: 'sk4', name: 'Cloud Computing',   progress: 30, icon: 'cloud' }
+            ],
+            projects:  [],
+            programs:  [],
+            journal:   []
+            // FIX: removed unused `streak` field
+        };
+
+        // ══════════════════════════════════════════
+        // STATE
+        // ══════════════════════════════════════════
+        let state = loadState();
+        let activePId    = null;
+        let activeProgId = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : DEFAULT_STATE;
+            } catch (e) {
+                // FIX: Graceful error handling on corrupt localStorage data
+                console.warn('Nexus AI: corrupt localStorage, resetting state.', e);
+                return DEFAULT_STATE;
+            }
+        }
+
+        // ══════════════════════════════════════════
+        // BADGES
+        // ══════════════════════════════════════════
+        const BADGES = [
+            { id: 'f_proj',   name: 'First Build',  icon: 'package',        check: s => s.projects.length >= 1 },
+            { id: 'f_prog',   name: 'Learner',       icon: 'graduation-cap', check: s => s.programs.length >= 1 },
+            { id: 'f_log',    name: 'Journalist',    icon: 'book',           check: s => s.journal.length >= 1 },
+            { id: 'pro_3',    name: 'Creator',        icon: 'layers',         check: s => s.projects.filter(p => p.status === 'Completed').length >= 3 },
+            { id: 'master_sk',name: 'Specialist',    icon: 'zap',            check: s => s.skills.some(sk => sk.progress >= 90) },
+            { id: 'agent_m',  name: 'Agent Smith',   icon: 'bot',            check: s => (s.skills.find(sk => sk.name === 'AI Agents')?.progress ?? 0) >= 50 },
+            { id: 'ready',    name: 'Job Ready',     icon: 'briefcase',      check: s => getScore(s) >= 85 }
+        ];
+
+        // ══════════════════════════════════════════
+        // SECURITY: HTML escape helper
+        // FIX: Prevent XSS when rendering user-supplied text
+        // ══════════════════════════════════════════
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g,  '&amp;')
+                .replace(/</g,  '&lt;')
+                .replace(/>/g,  '&gt;')
+                .replace(/"/g,  '&quot;')
+                .replace(/'/g,  '&#39;');
+        }
+
+        // ══════════════════════════════════════════
+        // CORE
+        // ══════════════════════════════════════════
+        function save() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+        }
+
+        // FIX: Pure score calculator (no DOM side-effects)
+        function getScore(s) {
+            const skAvg = s.skills.length
+                ? s.skills.reduce((a, b) => a + b.progress, 0) / s.skills.length
+                : 0;
+            const pjAvg = s.projects.length
+                ? s.projects.reduce((a, b) => a + b.pct, 0) / s.projects.length
+                : 0;
+            const prAvg = s.programs.length
+                ? s.programs.reduce((acc, p) => {
+                    const milestones = p.milestones || [];
+                    const done = milestones.filter(m => m.done).length;
+                    return acc + (milestones.length ? (done / milestones.length) * 100 : 0);
+                }, 0) / s.programs.length
+                : 0;
+            return Math.round((skAvg * SCORE_W_SKILLS) + (pjAvg * SCORE_W_PROJECTS) + (prAvg * SCORE_W_PROGRAMS));
+        }
+
+        // Separate DOM updater for score ring
+        function updateScoreDOM() {
+            const score = getScore(state);
+            document.getElementById('score-text').textContent = score;
+            document.getElementById('score-ring').style.strokeDashoffset =
+                RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE * score) / 100;
+            const status = score > 85 ? 'Internship Ready'
+                         : score > 60 ? 'Advanced Builder'
+                         : 'Junior Talent';
+            document.getElementById('career-status').textContent = status;
+            return score;
+        }
+
+        // FIX: toggleSidebar only operates on mobile
+        function toggleSidebar() {
+            const sidebar  = document.getElementById('sidebar');
+            const overlay  = document.getElementById('sidebar-overlay');
+            const isOpen   = !sidebar.classList.contains('-translate-x-full');
+            sidebar.classList.toggle('-translate-x-full', isOpen);
+            overlay.classList.toggle('hidden', isOpen);
+        }
+
+        // FIX: Close modal on backdrop click
+        function handleBackdropClick(event, modalId) {
+            if (event.target.classList.contains('modal-backdrop')) {
+                closeModal(modalId);
+            }
+        }
+
+        // ══════════════════════════════════════════
+        // RENDER
+        // ══════════════════════════════════════════
+        function renderAll() {
+            renderDashboard();
+            renderSkills();
+            renderPrograms();
+            renderProjects();
+            renderJournal();
+            renderCareer();
+            renderAchievements();
+            updateScoreDOM();
+            lucide.createIcons();
+        }
+
+        function renderDashboard() {
+            document.getElementById('dash-skills').textContent    = state.skills.length;
+            document.getElementById('dash-projects').textContent  = state.projects.length;
+            document.getElementById('dash-completed').textContent = state.projects.filter(p => p.status === 'Completed').length;
+            document.getElementById('dash-programs').textContent  = state.programs.length;
+
+            const sorted = [...state.skills].sort((a, b) => a.progress - b.progress);
+            const weakest  = sorted[0] || { name: 'a skill' };
+            const strongest = [...state.skills].sort((a, b) => b.progress - a.progress)[0] || { name: 'a skill' };
+
+            document.getElementById('ai-insights-panel').innerHTML = `
+                <div class="p-4 bg-slate-900/50 rounded-2xl border border-slate-800">
+                    <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-1">Focus Target</p>
+                    <h4 class="font-bold text-sky-400">Master ${escapeHTML(weakest.name)}</h4>
+                    <p class="text-xs text-slate-500 mt-1">Currently at ${weakest.progress}% — push to 80%+</p>
+                </div>
+                <div class="p-4 bg-slate-900/50 rounded-2xl border border-slate-800">
+                    <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-1">Leverage Strength</p>
+                    <h4 class="font-bold text-indigo-400">${escapeHTML(strongest.name)} Project</h4>
+                    <p class="text-xs text-slate-500 mt-1">Build something with your top skill</p>
+                </div>
+                <div class="p-4 bg-slate-900/50 rounded-2xl border border-slate-800">
+                    <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-1">Portfolio Gap</p>
+                    <h4 class="font-bold text-emerald-400">${state.projects.length < 3 ? (3 - state.projects.length) + ' more project(s) needed' : 'Portfolio looks strong!'}</h4>
+                </div>
+                <div class="p-4 bg-slate-900/50 rounded-2xl border border-slate-800">
+                    <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-1">Career Score</p>
+                    <h4 class="font-bold text-purple-400">${getScore(state)} / 100 readiness</h4>
+                    <p class="text-xs text-slate-500 mt-1">Target: 85+ for Internship Ready</p>
+                </div>`;
+        }
+
+        function renderSkills() {
+            document.getElementById('skills-grid').innerHTML = state.skills.map((s, i) => `
+                <div class="glass p-5 rounded-2xl card-hover">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="${escapeHTML(s.icon)}" class="w-4 h-4 text-sky-400"></i>
+                            <span class="font-bold text-sm">${escapeHTML(s.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-black text-slate-500" id="sk-val-${i}">${s.progress}%</span>
+                            <!-- FIX: Delete skill button -->
+                            <button onclick="deleteSkill(${i})" class="text-slate-700 hover:text-rose-500 transition" title="Remove skill" aria-label="Delete skill ${escapeHTML(s.name)}">
+                                <i data-lucide="x" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <input type="range" value="${s.progress}" min="0" max="100"
+                        oninput="updateSkill(${i}, this.value)"
+                        class="w-full accent-sky-500" aria-label="${escapeHTML(s.name)} proficiency slider">
+                    <div class="mt-2 w-full bg-slate-900 h-1 rounded-full overflow-hidden">
+                        <div class="bg-sky-500 h-full skill-bar-fill" style="width:${s.progress}%"></div>
+                    </div>
+                </div>`).join('');
+        }
+
+        function renderPrograms() {
+            const grid = document.getElementById('programs-grid');
+            if (!state.programs.length) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-12 text-center glass rounded-[2rem]">
+                        <p class="text-slate-500 mb-4">No active learning programs found.</p>
+                        <button onclick="openProgramModal()" class="bg-emerald-500/10 text-emerald-500 px-6 py-2 rounded-xl text-sm font-bold hover:bg-emerald-500/20 transition">Launch First Program</button>
+                    </div>`;
+                return;
+            }
+            grid.innerHTML = state.programs.map(p => {
+                const milestones = p.milestones || [];
+                const done = milestones.filter(m => m.done).length;
+                const pct  = milestones.length ? Math.round((done / milestones.length) * 100) : 0;
+                return `
+                <div onclick="openProgramModal('${escapeHTML(p.id)}')" class="glass p-6 rounded-[2rem] cursor-pointer card-hover">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-[10px] font-black bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded uppercase">${escapeHTML(p.category)}</span>
+                        <span class="text-xs font-bold text-slate-500">${pct}%</span>
+                    </div>
+                    <h4 class="font-bold mb-1 line-clamp-1">${escapeHTML(p.name)}</h4>
+                    <p class="text-xs text-slate-500 mb-4">${done}/${milestones.length} milestones</p>
+                    <div class="w-full bg-slate-900 h-1 rounded-full overflow-hidden">
+                        <div class="bg-emerald-500 h-full" style="width:${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderProjects() {
+            const grid = document.getElementById('projects-grid');
+            if (!state.projects.length) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-12 text-center glass rounded-[2rem]">
+                        <p class="text-slate-500 mb-4">Your portfolio is currently empty.</p>
+                        <button onclick="openProjectModal()" class="bg-indigo-500/10 text-indigo-500 px-6 py-2 rounded-xl text-sm font-bold hover:bg-indigo-500/20 transition">Start New Project</button>
+                    </div>`;
+                return;
+            }
+            const statusColor = { 'Planned': 'slate', 'In Progress': 'amber', 'Completed': 'emerald' };
+            grid.innerHTML = state.projects.map(p => {
+                const col = statusColor[p.status] || 'slate';
+                return `
+                <div onclick="openProjectModal('${escapeHTML(p.id)}')" class="glass p-6 rounded-[2rem] cursor-pointer card-hover">
+                    <div class="flex justify-between items-start mb-3">
+                        <span class="text-[10px] font-black bg-indigo-500/10 text-indigo-400 px-2 py-1 rounded uppercase">${escapeHTML(p.category)}</span>
+                        <span class="text-[10px] font-black bg-${col}-500/10 text-${col}-400 px-2 py-1 rounded uppercase">${escapeHTML(p.status)}</span>
+                    </div>
+                    <h4 class="font-bold mb-1 line-clamp-1">${escapeHTML(p.name)}</h4>
+                    <p class="text-xs text-slate-500 mb-4">${p.pct}% complete</p>
+                    <div class="w-full bg-slate-900 h-1 rounded-full overflow-hidden">
+                        <div class="bg-indigo-500 h-full" style="width:${p.pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderJournal() {
+            const feed = document.getElementById('journal-feed');
+            if (!state.journal.length) {
+                feed.innerHTML = `<p class="text-center py-8 text-slate-600 italic text-sm">No entries yet. Start logging your daily wins.</p>`;
+                return;
+            }
+            // FIX: Reverse display order but keep REAL index for deletion
+            feed.innerHTML = [...state.journal]
+                .map((j, i) => ({ entry: j, realIndex: i }))
+                .reverse()
+                .map(({ entry: j, realIndex }) => `
+                    <div class="flex justify-between items-start p-3 bg-slate-900/30 rounded-xl border border-slate-800 group">
+                        <div class="flex-1 mr-2">
+                            <p class="text-[10px] text-slate-500 mb-1 font-bold">${escapeHTML(j.date)}</p>
+                            <!-- FIX: escapeHTML prevents XSS -->
+                            <p class="text-sm text-slate-300">${escapeHTML(j.text)}</p>
+                        </div>
+                        <button onclick="deleteJournal(${realIndex})" class="opacity-0 group-hover:opacity-100 text-rose-500 p-1 flex-shrink-0 transition" aria-label="Delete journal entry">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>`).join('');
+            lucide.createIcons();
+        }
+
+        function renderCareer() {
+            const masteredCount = state.skills.filter(s => s.progress >= 80).length;
+            const resScore = Math.min(100, (masteredCount * 20) + (state.projects.filter(p => p.status === 'Completed').length * 15));
+            document.getElementById('resume-score').textContent = resScore + '%';
+
+            const sugs = [];
+            if (masteredCount < 3) sugs.push(`Master ${3 - masteredCount} more skill(s) to 80%+ to beat ATS filters.`);
+            if (state.projects.filter(p => p.status === 'Completed').length < 3) sugs.push('Complete 3+ projects and link them to your GitHub profile.');
+            if (!state.programs.length) sugs.push('Add certifications or courses to your Learning Hub.');
+
+            document.getElementById('resume-suggestions').innerHTML = sugs.map(s => `
+                <div class="flex items-start gap-2 p-3 bg-slate-900/50 rounded-xl text-xs text-slate-400">
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-sky-500 flex-shrink-0 mt-0.5"></i>${escapeHTML(s)}
+                </div>`).join('') || '<p class="text-emerald-400 text-xs font-bold">🎉 Profile optimized for top-tier hiring!</p>';
+
+            renderInterviewQuestions();
+        }
+
+        // FIX: Randomised interview questions from the bank
+        function renderInterviewQuestions() {
+            const shuffled = [...INTERVIEW_BANK].sort(() => Math.random() - 0.5).slice(0, 3);
+            document.getElementById('interview-questions').innerHTML = `
+                <div class="p-4 bg-orange-500/5 border border-orange-500/20 rounded-2xl">
+                    <p class="text-[10px] font-bold text-orange-400 uppercase mb-3">AI Mock Session — Refresh for new questions</p>
+                    <ul class="space-y-3 text-sm text-slate-300">
+                        ${shuffled.map(q => `<li class="flex gap-2"><span class="text-orange-400 font-bold">•</span>${escapeHTML(q)}</li>`).join('')}
+                    </ul>
+                </div>`;
+            lucide.createIcons();
+        }
+
+        function refreshInterviewQuestions() {
+            renderInterviewQuestions();
+        }
+
+        function renderAchievements() {
+            document.getElementById('achievement-grid').innerHTML = BADGES.map(b => {
+                const unlocked = b.check(state);
+                return `
+                <div class="flex flex-col items-center gap-2 ${unlocked ? '' : 'badge-locked'}" title="${unlocked ? b.name + ' — Unlocked!' : b.name + ' — Locked'}">
+                    <div class="w-12 h-12 rounded-2xl ${unlocked ? 'bg-sky-500/20 border-sky-500/40' : 'bg-slate-900 border-slate-800'} flex items-center justify-center text-sky-400 border transition-all">
+                        <i data-lucide="${b.icon}"></i>
+                    </div>
+                    <!-- FIX: Increased badge label size for readability -->
+                    <span class="text-[10px] font-black text-center uppercase tracking-tight leading-tight">${b.name}</span>
+                </div>`;
+            }).join('');
+        }
+
+        // ══════════════════════════════════════════
+        // ACTIONS — Skills
+        // ══════════════════════════════════════════
+        function updateSkill(i, val) {
+            state.skills[i].progress = parseInt(val, 10);
+            document.getElementById(`sk-val-${i}`).textContent = val + '%';
+            save();
+        }
+
+        function deleteSkill(i) {
+            if (!confirm(`Remove "${state.skills[i].name}" from your skill set?`)) return;
+            state.skills.splice(i, 1);
+            save();
+        }
+
+        function openAddSkillModal() {
+            document.getElementById('sk-name').value = '';
+            document.getElementById('sk-pct').value  = 0;
+            document.getElementById('sk-pct-val').textContent = '0';
+            document.getElementById('skill-modal').classList.remove('hidden');
+        }
+
+        function saveNewSkill() {
+            const name = document.getElementById('sk-name').value.trim();
+            if (!name) { alert('Please enter a skill name.'); return; }
+            const icon = document.getElementById('sk-icon').value;
+            const progress = parseInt(document.getElementById('sk-pct').value, 10);
+            state.skills.push({ id: Date.now().toString(), name, icon, progress });
+            save();
+            closeModal('skill-modal');
+        }
+
+        // ══════════════════════════════════════════
+        // ACTIONS — Journal
+        // ══════════════════════════════════════════
+        function addJournalEntry() {
+            const input = document.getElementById('journal-input');
+            const text  = input.value.trim();
+            if (!text) return;
+            state.journal.push({ id: Date.now().toString(), date: new Date().toLocaleDateString(), text });
+            input.value = '';
+            save();
+        }
+
+        // FIX: deleteJournal uses correct real index (not reversed display index)
+        function deleteJournal(realIndex) {
+            state.journal.splice(realIndex, 1);
+            save();
+        }
+
+        // Support Enter key in journal input
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('journal-input').addEventListener('keydown', e => {
+                if (e.key === 'Enter') addJournalEntry();
+            });
+        });
+
+        // ══════════════════════════════════════════
+        // ACTIONS — Projects
+        // ══════════════════════════════════════════
+        function openProjectModal(id = null) {
+            activePId = id;
+            if (id) {
+                const p = state.projects.find(x => x.id === id);
+                if (!p) return;
+                document.getElementById('p-name').value   = p.name;
+                document.getElementById('p-cat').value    = p.category;
+                document.getElementById('p-status').value = p.status;
+                document.getElementById('p-pct').value    = p.pct;
+                document.getElementById('p-pct-val').textContent = p.pct;
+                document.getElementById('p-notes').value  = p.notes || '';
+                const delBtn = document.getElementById('p-delete');
+                delBtn.classList.remove('hidden');
+                delBtn.onclick = () => { state.projects = state.projects.filter(x => x.id !== id); closeModal('p-modal'); save(); };
+            } else {
+                document.getElementById('p-name').value   = '';
+                document.getElementById('p-notes').value  = '';
+                document.getElementById('p-pct').value    = 0;
+                document.getElementById('p-pct-val').textContent = '0';
+                document.getElementById('p-delete').classList.add('hidden');
+            }
+            document.getElementById('p-modal').classList.remove('hidden');
+        }
+
+        function saveProject() {
+            const name = document.getElementById('p-name').value.trim() || 'Untitled Project';
+            const data = {
+                id:       activePId || Date.now().toString(),
+                name,
+                category: document.getElementById('p-cat').value,
+                status:   document.getElementById('p-status').value,
+                pct:      parseInt(document.getElementById('p-pct').value, 10),
+                notes:    document.getElementById('p-notes').value.trim()
+            };
+            if (activePId) state.projects = state.projects.map(x => x.id === activePId ? data : x);
+            else state.projects.push(data);
+            save();
+            closeModal('p-modal');
+        }
+
+        // ══════════════════════════════════════════
+        // ACTIONS — Programs
+        // ══════════════════════════════════════════
+        function openProgramModal(id = null) {
+            activeProgId = id;
+            document.getElementById('m-container').innerHTML = '';
+            if (id) {
+                const p = state.programs.find(x => x.id === id);
+                if (!p) return;
+                document.getElementById('prog-name').value = p.name;
+                document.getElementById('prog-cat').value  = p.category;
+                const delBtn = document.getElementById('prog-delete');
+                delBtn.classList.remove('hidden');
+                delBtn.onclick = () => { state.programs = state.programs.filter(x => x.id !== id); closeModal('prog-modal'); save(); };
+                (p.milestones || []).forEach(m => addMilestoneRow(m.label, m.done));
+            } else {
+                document.getElementById('prog-name').value = '';
+                document.getElementById('prog-delete').classList.add('hidden');
+                addMilestoneRow();
+            }
+            document.getElementById('prog-modal').classList.remove('hidden');
+        }
+
+        function addMilestoneRow(l = '', d = false) {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2 p-2 bg-slate-900 rounded-lg';
+            div.innerHTML = `
+                <input type="checkbox" ${d ? 'checked' : ''} class="w-4 h-4 accent-sky-500 flex-shrink-0">
+                <input type="text" value="${escapeHTML(l)}" placeholder="Milestone description..." class="bg-transparent text-xs flex-1 border-none" maxlength="100">
+                <button onclick="this.parentElement.remove()" class="text-slate-600 hover:text-rose-500 transition flex-shrink-0" aria-label="Remove milestone">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>`;
+            document.getElementById('m-container').appendChild(div);
+            lucide.createIcons();
+        }
+
+        function saveProgram() {
+            const milestones = Array.from(document.querySelectorAll('#m-container > div')).map(row => ({
+                label: row.querySelector('input[type="text"]').value.trim() || 'Step',
+                done:  row.querySelector('input[type="checkbox"]').checked
+            }));
+            const data = {
+                id:         activeProgId || Date.now().toString(),
+                name:       document.getElementById('prog-name').value.trim() || 'Learning Goal',
+                category:   document.getElementById('prog-cat').value,
+                milestones
+            };
+            if (activeProgId) state.programs = state.programs.map(x => x.id === activeProgId ? data : x);
+            else state.programs.push(data);
+            save();
+            closeModal('prog-modal');
+        }
+
+        // ══════════════════════════════════════════
+        // MODAL UTILS
+        // ══════════════════════════════════════════
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // FIX: Global Escape key closes any open modal
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                ['p-modal', 'prog-modal', 'skill-modal'].forEach(id => closeModal(id));
+            }
+        });
+
+        // ══════════════════════════════════════════
+        // EXPORT
+        // ══════════════════════════════════════════
+        function exportReport() {
+            const score = getScore(state);
+            const masteredSkills = state.skills.filter(s => s.progress >= 80).map(s => s.name).join(', ') || 'None yet';
+            const completedProjects = state.projects.filter(p => p.status === 'Completed').map(p => p.name).join(', ') || 'None yet';
+            const report = [
+                '═══════════════════════════════════════',
+                '       NEXUS AI CAREER REPORT',
+                '═══════════════════════════════════════',
+                `Generated  : ${new Date().toLocaleString()}`,
+                ``,
+                `Career Readiness Score : ${score} / 100`,
+                `Status                 : ${score > 85 ? 'Internship Ready' : score > 60 ? 'Advanced Builder' : 'Junior Talent'}`,
+                ``,
+                `── Skills (${state.skills.length} total) ──`,
+                ...state.skills.map(s => `  ${s.name.padEnd(25)} ${s.progress}%`),
+                `  Mastered (80%+): ${masteredSkills}`,
+                ``,
+                `── Projects (${state.projects.length} total) ──`,
+                ...state.projects.map(p => `  [${p.status}] ${p.name} — ${p.pct}%`),
+                `  Completed: ${completedProjects}`,
+                ``,
+                `── Learning Programs (${state.programs.length} total) ──`,
+                ...state.programs.map(p => {
+                    const done = (p.milestones || []).filter(m => m.done).length;
+                    const total = (p.milestones || []).length;
+                    return `  ${p.name} — ${done}/${total} milestones`;
+                }),
+                ``,
+                `── Journal Entries : ${state.journal.length} ──`,
+                ``,
+                '═══════════════════════════════════════'
+            ].join('\n');
+
+            const blob = new Blob([report], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `nexus-report-${new Date().toISOString().split('T')[0]}.txt`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+        // ══════════════════════════════════════════
+        // SCROLL SPY NAVIGATION
+        // FIX: Use getBoundingClientRect() instead of offsetTop.
+        // offsetTop is relative to the nearest positioned *parent* element,
+        // NOT the document — so it breaks for sections inside nested divs.
+        // getBoundingClientRect().top is always relative to the viewport,
+        // which is exactly what scroll-spy needs.
+        // ══════════════════════════════════════════
+        function updateNavHighlight() {
+            let current = '';
+            document.querySelectorAll('section[id]').forEach(s => {
+                // If the section's top edge is within SCROLL_OFFSET px from the top
+                // of the viewport (or above it), it counts as the active section.
+                if (s.getBoundingClientRect().top <= SCROLL_OFFSET) {
+                    current = s.getAttribute('id');
+                }
+            });
+            document.querySelectorAll('.nav-item').forEach(a => {
+                a.classList.remove('nav-active');
+                if (a.getAttribute('href') === '#' + current) {
+                    a.classList.add('nav-active');
+                }
+            });
+        }
+
+        window.addEventListener('scroll', updateNavHighlight, { passive: true });
+
+        // ══════════════════════════════════════════
+        // INIT
+        // ══════════════════════════════════════════
+        window.addEventListener('load', () => {
+            renderAll();
+            // FIX: Highlight the correct nav item immediately on load
+            // (not just after first scroll)
+            updateNavHighlight();
+        });
+    </script>
+</body>
+</html>
